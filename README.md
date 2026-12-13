@@ -18,6 +18,8 @@ On 2026-10-11 the source baseline completed one fresh-process, noninteractive Ke
 
 ## Build and install
 
+**Vivo simple_group progress fix (2026-12-13):** some Vivo/OriginOS builds expose the six-slot PIN progress on a source-bound `simple_group` child rather than `vivo_pin_view`'s content description. The parser now accepts that counter only with strict ancestry/geometry/slot proofs (exactly one `simple_group`, matching counts, six `passwordNi-bg` backgrounds inside the group, group outside the keyboard, no duplicate/foreign counter); the parent `vivo_pin_view` description may be empty. Added `CounterRegression.swift` (25 checks, wired into `check.sh`). On the owner's Vivo X100 Pro / Android 16 the frozen build with this fix completed five consecutive black-screen → noninteractive Keychain → `unlocked_confirmed` runs (6/6 digits each). The public ad-hoc rebuild is fixture-tested only; the installed signed App and its Keychain ACL were not replaced.
+
 **Latest Vivo acceptance (2026-10-13):** restoring the original locally approved Vivo bundle completed one ordinary black/locked → fresh-process noninteractive Keychain read → `unlocked_confirmed/exit0` flow in 36.509 seconds, followed by independent secure/user0/unlocked status. No new owner approval or PIN change was needed. [Latest validation and version distinction](docs/vivo-validation.md) explains why this local result is not a live acceptance of a newly rebuilt public signature, nor resolution of Flyme's known CLI false negative. This update changes documentation only, not the working installed App.
 
 From this checkout:
