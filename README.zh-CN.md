@@ -16,6 +16,10 @@
 
 2026-10-11，源码基线曾在新的正常进程中，从黑屏锁定起点通过非交互钥匙串读取完成一次解锁，随后另行查询状态确认已解锁。之后一次用户要求的尝试因无法核验窗口，在读取凭据或输入前停止；再后来观察到手机已解锁，但原因未知，不能归因于该尝试。2026-10-12，冻结Flyme源码基线累计四次真实自动解锁均由独立状态核验成功（三次真正黑屏起点，恢复后另一次亮屏锁定起点），正常新进程非交互钥匙串读取成功。但CLI最后触摸后仍exit3／`flyme_progress_missing_ack`，属于已知终态回执误报，不能称CLI成功回执也已修好。主分支保留该实测基线；终态确认修复另存离线验证过、尚未真机验收的可选补丁。使用Flyme前必读[验证总结与本人后续事项](docs/flyme-validation.md)。公开仓库可离线构建检查；重新构建的签名并未配置或真机验收，也不继承本机基线的钥匙串许可。只要无法确认当前身份、焦点、几何结构或时效，安全停止就是预期行为。
 
+## 可选的准备阶段重试包装
+
+CLI 自身绝不重试 PIN 输入。自动化调用方若担心长休眠后第一次唤醒采到过渡帧（返回 exit 3 且 `submitted:false`），可用 `launcher-retry.py`：非 unlock 命令原样透传；`unlock --authorize` 仅在 `submitted != true` 时最多重试 3 次；一旦已派发 PIN 立即停止。可用 `ANDROID_UNLOCK_REAL` 指定真实二进制，`ANDROID_UNLOCK_RETRY` / `ANDROID_UNLOCK_COOLDOWN` 调参。它不改动签名助手及其 Keychain 身份。
+
 ## 构建与安装
 
 **Vivo simple_group 进度修复（2026-12-13）：**部分 Vivo/OriginOS 版本把六位 PIN 的输入进度放在与源事件绑定的 `simple_group` 子节点，而不是 `vivo_pin_view` 的 content-desc。解析器现在只在严格的祖先/几何/槽位证据齐全时接受该计数器（恰好一个 `simple_group`、计数一致、六个 `passwordNi-bg` 背景都在组内、计数器在键盘区域之外、无重复或外来计数器）；父节点 `vivo_pin_view` 的描述允许为空。新增 `CounterRegression.swift`（25 项检查，已接入 `check.sh`）。在本人 vivo X100 Pro／Android 16 上，含此修复的冻结版本连续 5 次黑屏→非交互 Keychain→`unlocked_confirmed` 全部成功（每次 6/6 位）。公开 ad-hoc 重构建仅完成夹具测试；未替换已安装的签名 App 及其 Keychain ACL。
