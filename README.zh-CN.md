@@ -18,6 +18,8 @@
 
 ## 构建与安装
 
+**Vivo simple_group 进度修复（2026-12-13）：**部分 Vivo/OriginOS 版本把六位 PIN 的输入进度放在与源事件绑定的 `simple_group` 子节点，而不是 `vivo_pin_view` 的 content-desc。解析器现在只在严格的祖先/几何/槽位证据齐全时接受该计数器（恰好一个 `simple_group`、计数一致、六个 `passwordNi-bg` 背景都在组内、计数器在键盘区域之外、无重复或外来计数器）；父节点 `vivo_pin_view` 的描述允许为空。新增 `CounterRegression.swift`（25 项检查，已接入 `check.sh`）。在本人 vivo X100 Pro／Android 16 上，含此修复的冻结版本连续 5 次黑屏→非交互 Keychain→`unlocked_confirmed` 全部成功（每次 6/6 位）。公开 ad-hoc 重构建仅完成夹具测试；未替换已安装的签名 App 及其 Keychain ACL。
+
 **Vivo最新验收（2026-10-13）：**恢复原来已授权的Vivo本机版本后，一次真实黑屏锁定→新进程非交互Keychain读取→正常认证的链路返回`unlocked_confirmed/exit0`，耗时36.509秒，另一次独立状态确认secure／user0／unlocked。没有新增本人授权或修改PIN。[最新验证与版本区别](docs/vivo-validation.md)说明：这不代表公开重新构建的签名已真机验收，也不代表魅族CLI误报已修好。本次仅同步文档，不改正在工作的本机App。
 
 在仓库目录执行：

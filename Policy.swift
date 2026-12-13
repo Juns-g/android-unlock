@@ -301,7 +301,29 @@ final class PinXML: NSObject, XMLParserDelegate {
     var cover = false; var pinPresent = false
     var rectangles: [String: UIBounds] = [:]
     var stack: [String] = []; var seen: [String: Int] = [:]
-    var vivoTarget: (String, Int)? = nil; var harmlessFocus = 0
+    var vivoContainer: (String, Int?)? = nil
+    var vivoCounter: (String, Int)? = nil
+    var vivoSlotCounterAncestry: [String: Bool] = [:]
+    // Some Vivo builds expose progress on the source-bound simple_group child.
+    // Never infer an empty field from a missing description or slot geometry.
+    var vivoTarget: (String, Int)? {
+        guard let container = vivoContainer else { return nil }
+        if seen["simple_group"] != nil {
+            guard seen["simple_group"] == 1, let counter = vivoCounter,
+                  container.1 == nil || container.1 == counter.1,
+                  let area = uiBounds(container.0), let group = uiBounds(counter.0),
+                  let keyboard = rectangles["vivo_pin_keyboard"], area.contains(group), !group.overlaps(keyboard),
+                  (1...6).allSatisfy({ i in
+                      guard vivoSlotCounterAncestry["password\(i)bg"] == true,
+                            let background = rectangles["password\(i)bg"], group.contains(background) else { return false }
+                      return seen["password\(i)"] == nil || vivoSlotCounterAncestry["password\(i)"] == true
+                  }) else { return nil }
+            return (container.0, counter.1)
+        }
+        guard let count = container.1 else { return nil }
+        return (container.0, count)
+    }
+    var harmlessFocus = 0
     var flymeTarget: (String, Int)? = nil
     var flymeFailure = "not_observed"
     var flymeInvalid = false
@@ -561,7 +583,7 @@ final class PinXML: NSObject, XMLParserDelegate {
                 return
             }
         }
-        let known = ["keyguard_bouncer_container", "keyguard_security_container", "vivo_pin_view", "vivo_pin_keyboard", "vivo_keyguard_overlay", "vivo_keyguard_host_container", "com.vivo.systemuiplugin:id/keyguard_os5"] +
+        let known = ["keyguard_bouncer_container", "keyguard_security_container", "vivo_pin_view", "simple_group", "vivo_pin_keyboard", "vivo_keyguard_overlay", "vivo_keyguard_host_container", "com.vivo.systemuiplugin:id/keyguard_os5"] +
             (1...6).flatMap { ["password\($0)", "password\($0)bg"] } + (0...9).map { "VivoPinkey\($0)" }
         if known.contains(id) {
             seen[id, default: 0] += 1
@@ -570,7 +592,7 @@ final class PinXML: NSObject, XMLParserDelegate {
             let cls: String
             switch id {
             case "keyguard_security_container": cls = "android.view.ViewGroup"
-            case "vivo_pin_view", "com.vivo.systemuiplugin:id/keyguard_os5": cls = "android.widget.RelativeLayout"
+            case "vivo_pin_view", "simple_group", "com.vivo.systemuiplugin:id/keyguard_os5": cls = "android.widget.RelativeLayout"
             case "vivo_pin_keyboard": cls = "android.widget.LinearLayout"
             default: cls = id.hasPrefix("VivoPinkey") ? "android.view.ViewGroup" : "android.widget.FrameLayout"
             }
@@ -582,10 +604,19 @@ final class PinXML: NSObject, XMLParserDelegate {
                 pinPresent = true
                 guard ancestors.contains("keyguard_security_container"), ancestors.contains("keyguard_bouncer_container"),
                       a["focused"] == "true", a["focusable"] == "true", a["clickable"] == "false", a["text"] == "",
-                      let count = explicitEnteredCount(a["content-desc"] ?? ""), let bounds = a["bounds"],
+                      let description = a["content-desc"], description.isEmpty || explicitEnteredCount(description) != nil,
+                      let bounds = a["bounds"],
                       bounds.range(of: #"^\[\d+,\d+\]\[\d+,\d+\]$"#, options: .regularExpression) != nil else { bad = true; return }
-                vivoTarget = (bounds, count); return
+                vivoContainer = (bounds, explicitEnteredCount(description)); return
             }
+            if id == "simple_group" {
+                guard ancestors.contains("vivo_pin_view"), ancestors.contains("keyguard_security_container"),
+                      ancestors.contains("keyguard_bouncer_container"), a["focused"] == "false",
+                      a["focusable"] == "true", a["clickable"] == "false", a["text"] == "",
+                      let count = explicitEnteredCount(a["content-desc"] ?? ""), let bounds = a["bounds"] else { bad = true; return }
+                vivoCounter = (bounds, count); return
+            }
+            if id.hasPrefix("password") { vivoSlotCounterAncestry[id] = ancestors.contains("simple_group") }
             if id == "vivo_pin_keyboard" || id.hasPrefix("password") || id.hasPrefix("VivoPinkey") {
                 guard ancestors.contains("vivo_pin_view"), a["focused"] == "false" else { bad = true; return }
                 if id.hasPrefix("VivoPinkey") {
